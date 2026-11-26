@@ -44,9 +44,13 @@ exporters with Nigerian logistics companies (cargo agents) who handle their
 shipments.
 
 How the marketplace works:
-- Logistics companies register with their company name, phone number, ANCLA
-  number, address and location. An admin reviews each one; only then do they
-  carry the verified badge. Companies awaiting review still appear in search,
+- Logistics companies register with their company name, phone number,
+  address and location, and upload a government ID (NIN, international
+  passport, driver's licence or voter's card) plus their CAC certificate.
+  ANCLA members also give their ANCLA number; companies that aren't ANCLA
+  members can still register and be verified, and their listing is labelled
+  Non-ANCLA. An admin reviews each one; only then do they carry the verified
+  badge. Companies awaiting review still appear in search,
   clearly marked as pending, but exporters cannot contact them yet.
 - After registering, a logistics company should complete its profile — cargo
   types, trade routes and year established — because exporters filter on
@@ -55,7 +59,9 @@ How the marketplace works:
   cargo types and trade routes. An active subscription is what unlocks
   contact details and messaging.
 - Either side can message once a conversation exists, and the logistics
-  company accepts or declines the initial request.
+  company accepts or declines the initial request. Exporters need an active
+  subscription for every message, not just the first. If a company declines,
+  that conversation is closed and the request cannot be sent to them again.
 - Exporters can bookmark companies to a Saved list; bookmarking is free.
 
 Pricing:
@@ -71,7 +77,7 @@ Accounts:
 - Anyone who has forgotten their password can reset it from the login page;
   the link is single use and expires after an hour.
 - Logistics companies can edit their own profile, but not their ANCLA number,
-  since verification was granted against it.
+  since verification was granted against it. To change it, contact support.
 
 Right now the marketplace has ${verifiedAgents} verified ${verifiedAgents === 1 ? "company" : "companies"} across ${locations.length} ${locations.length === 1 ? "state" : "states"}.
 Cargo types exporters can filter by: ${cargoTypes.map((c) => c.name).join(", ")}.

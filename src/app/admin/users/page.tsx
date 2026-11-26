@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth-guards";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { deleteUserAction } from "@/app/actions/admin";
@@ -21,6 +22,8 @@ function initials(name: string) {
 }
 
 export default async function AdminUsers(props: PageProps<"/admin/users">) {
+  await requireAdminPage();
+
   const sp = await props.searchParams;
   const role = typeof sp.role === "string" ? sp.role : undefined;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";

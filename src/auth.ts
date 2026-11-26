@@ -17,7 +17,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const email = credentials?.email as string | undefined;
+        // Registration stores emails trimmed and lowercased (see
+        // src/lib/validation.ts), so the login has to normalise the same way
+        // or "John@gmail.com" can never sign in to the account it created.
+        const email = (credentials?.email as string | undefined)?.trim().toLowerCase();
         const password = credentials?.password as string | undefined;
         if (!email || !password) return null;
 

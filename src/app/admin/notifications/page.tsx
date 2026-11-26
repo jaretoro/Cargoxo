@@ -1,6 +1,9 @@
+import { requireAdminPage } from "@/lib/auth-guards";
 import { prisma } from "@/lib/prisma";
 
 export default async function AdminNotifications() {
+  await requireAdminPage();
+
   const [recentSubmissions, recentSubs, recentUsers] = await Promise.all([
     prisma.logisticsProfile.findMany({
       where: { verificationStatus: "PENDING" },

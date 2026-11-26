@@ -37,7 +37,7 @@ export default async function NewConversation(props: PageProps<"/dashboard/expor
         <div className="min-w-0">
           <h1 className="truncate text-xl font-bold text-ink">{logistics.companyName}</h1>
           <p className="truncate text-sm text-muted">
-            {logistics.location} · ANCLA {logistics.anclaNumber}
+            {logistics.location} · {logistics.anclaNumber ? `ANCLA ${logistics.anclaNumber}` : "Non-ANCLA"}
           </p>
         </div>
       </div>

@@ -39,7 +39,7 @@ export type AgentCardData = {
   userId: string;
   companyName: string;
   location: string;
-  anclaNumber: string;
+  anclaNumber: string | null; // null for companies that aren't ANCLA members
   verificationStatus: "PENDING" | "VERIFIED" | "REJECTED";
   establishedYear: number | null;
   shipmentCount: number;
@@ -98,12 +98,20 @@ export function AgentCard({
 
       <div className="mt-2.5">
         <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${VERIFICATION_STYLES[agent.verificationStatus]}`}>
-          {agent.verificationStatus === "VERIFIED" ? "ANCLA Verified" : agent.verificationStatus === "REJECTED" ? "Not verified" : "Pending"}
+          {agent.verificationStatus === "VERIFIED" ? "Verified" : agent.verificationStatus === "REJECTED" ? "Not verified" : "Pending"}
         </span>
       </div>
 
       <div className="mt-3 bg-paper-deep px-3 py-1.5 text-xs text-ink-soft">
-        ANCLA: <span className="font-medium text-ink">{agent.anclaNumber}</span>
+        {/* Both kinds pass the same ID and CAC check; this tells exporters
+            which kind of company they are looking at. */}
+        {agent.anclaNumber ? (
+          <>
+            ANCLA member: <span className="font-medium text-ink">{agent.anclaNumber}</span>
+          </>
+        ) : (
+          <span className="font-medium text-ink">Non-ANCLA</span>
+        )}
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">

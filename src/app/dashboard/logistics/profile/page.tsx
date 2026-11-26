@@ -114,7 +114,7 @@ export default async function LogisticsProfilePage(props: PageProps<"/dashboard/
 
           <div className="mt-4 bg-paper-deep px-3 py-2.5 text-xs text-muted">
             <p>
-              <span className="font-medium text-ink-soft">ANCLA number:</span> {profile.anclaNumber}
+              <span className="font-medium text-ink-soft">ANCLA number:</span> {profile.anclaNumber ?? "None (not an ANCLA member)"}
               <span className="ml-2 text-muted">— can&rsquo;t be edited here</span>
             </p>
             <p className="mt-1">

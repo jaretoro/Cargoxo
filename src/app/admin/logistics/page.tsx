@@ -1,9 +1,11 @@
+import { requireAdminPage } from "@/lib/auth-guards";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { verifyLogisticsAction } from "@/app/actions/admin";
 import { getPageInfo, parsePage } from "@/lib/pagination";
 import { Pagination } from "@/components/Pagination";
 import { SubmitButton } from "@/components/SubmitButton";
+import { PERSONAL_ID_TYPES } from "@/lib/validation";
 
 const TABS = [
   { key: "PENDING", label: "Pending" },
@@ -13,6 +15,8 @@ const TABS = [
 ] as const;
 
 export default async function AdminLogisticsQueue(props: PageProps<"/admin/logistics">) {
+  await requireAdminPage();
+
   const sp = await props.searchParams;
   const status = typeof sp.status === "string" ? sp.status : undefined;
   const error = typeof sp.error === "string" ? sp.error : null;
@@ -24,7 +28,10 @@ export default async function AdminLogisticsQueue(props: PageProps<"/admin/logis
   const [companies, pendingCount, verifiedCount, rejectedCount, totalCount] = await Promise.all([
     prisma.logisticsProfile.findMany({
       where,
-      include: { user: { select: { name: true, email: true, phone: true } } },
+      include: {
+        user: { select: { name: true, email: true, phone: true } },
+        documents: { select: { id: true, kind: true, idType: true }, orderBy: { kind: "asc" } },
+      },
       orderBy: [{ verificationStatus: "asc" }, { createdAt: "desc" }],
       skip: pageInfo.skip,
       take: pageInfo.pageSize,
@@ -45,7 +52,9 @@ export default async function AdminLogisticsQueue(props: PageProps<"/admin/logis
   return (
     <div>
       <h1 className="text-2xl font-bold text-ink">Logistics verification queue</h1>
-      <p className="mt-1 text-sm text-muted">Approve or reject companies based on their ANCLA number and details.</p>
+      <p className="mt-1 text-sm text-muted">
+        Approve or reject companies based on their ID, CAC certificate, ANCLA number (if they have one) and details.
+      </p>
 
       {error && <div className="mt-4 bg-bad-tint px-4 py-3 text-sm text-bad">{decodeURIComponent(error)}</div>}
 
@@ -90,10 +99,41 @@ export default async function AdminLogisticsQueue(props: PageProps<"/admin/logis
             </div>
 
             <dl className="mt-3 grid gap-1 text-sm text-ink-soft sm:grid-cols-2">
-              <div><dt className="inline font-medium text-ink-soft">ANCLA number: </dt><dd className="inline">{c.anclaNumber}</dd></div>
+              <div>
+                <dt className="inline font-medium text-ink-soft">ANCLA number: </dt>
+                <dd className="inline">{c.anclaNumber ?? <span className="text-muted">None (not an ANCLA member)</span>}</dd>
+              </div>
               <div><dt className="inline font-medium text-ink-soft">Location: </dt><dd className="inline">{c.location}</dd></div>
               <div className="sm:col-span-2"><dt className="inline font-medium text-ink-soft">Address: </dt><dd className="inline">{c.address}</dd></div>
             </dl>
+
+            {/* The documents are what the decision rests on, especially for
+                non-ANCLA companies, which have no number to look up. They open
+                through the admin-only route; nobody else can reach them. */}
+            <div className="mt-3 text-sm">
+              <p className="font-medium text-ink-soft">Documents</p>
+              {c.documents.length > 0 ? (
+                <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                  {c.documents.map((d) => (
+                    <li key={d.id}>
+                      <a
+                        href={`/api/admin/documents/${d.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-ochre hover:underline"
+                      >
+                        {d.kind === "CAC_CERTIFICATE"
+                          ? "CAC certificate"
+                          : `ID: ${d.idType ? PERSONAL_ID_TYPES[d.idType] : "Personal ID"}`}{" "}
+                        ↗
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-muted">None uploaded (registered before documents were required).</p>
+              )}
+            </div>
 
             {c.verificationStatus === "REJECTED" && c.rejectionReason && (
               <p className="mt-3 bg-bad-tint px-3 py-2 text-sm text-bad">
@@ -124,7 +164,7 @@ export default async function AdminLogisticsQueue(props: PageProps<"/admin/logis
                   <input
                     name="rejectionReason"
                     defaultValue={c.rejectionReason ?? ""}
-                    placeholder="Reason, e.g. ANCLA number not found"
+                    placeholder="Reason, e.g. ID photo unreadable"
                     className="w-72 border border-rule px-3 py-2.5 text-sm outline-none focus:border-ink"
                   />
                 </label>

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { MessageThread } from "@/components/MessageThread";
+import { exporterReplyBlock } from "@/lib/messaging";
 
 // Newest N are shown; anything older is summarised rather than loaded, so a
 // long-running conversation doesn't pull its whole history on every view.
@@ -26,6 +27,13 @@ export default async function ExporterThread(props: PageProps<"/dashboard/export
     data: { readAt: new Date() },
   });
 
+  const blockedReason = await exporterReplyBlock(session.user.id, connection.status);
+  const replyBlocked = blockedReason
+    ? connection.status === "DECLINED"
+      ? { message: blockedReason, href: "/dashboard/exporter", cta: "Find another company" }
+      : { message: blockedReason, href: "/dashboard/exporter/billing", cta: "Go to Billing" }
+    : null;
+
   const total = await prisma.message.count({ where: { connectionId } });
   // Fetch the newest slice, then flip it so the thread still reads oldest
   // to newest on screen.
@@ -46,6 +54,7 @@ export default async function ExporterThread(props: PageProps<"/dashboard/export
       olderCount={Math.max(0, total - recent.length)}
       backHref="/dashboard/exporter/messages"
       error={error}
+      replyBlocked={replyBlocked}
     />
   );
 }

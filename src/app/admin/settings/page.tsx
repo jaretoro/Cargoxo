@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth-guards";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
@@ -6,6 +7,8 @@ import { updateSettingsAction, addCargoTypeAction, deleteCargoTypeAction } from 
 import { SubmitButton } from "@/components/SubmitButton";
 
 export default async function AdminSettings(props: PageProps<"/admin/settings">) {
+  await requireAdminPage();
+
   const sp = await props.searchParams;
   const error = typeof sp.error === "string" ? sp.error : null;
   const saved = sp.saved === "1";

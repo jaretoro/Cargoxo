@@ -5,6 +5,7 @@ import { AuthError } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { signIn } from "@/auth";
 import { exporterRegisterSchema, logisticsRegisterSchema } from "@/lib/validation";
+import { checkDocument, deleteDocuments, isStorageConfigured, saveDocument } from "@/lib/storage";
 
 // Failed submissions hand the typed-in values back so the form can refill
 // itself. Without this a single bad phone number emptied every field — an
@@ -36,7 +37,9 @@ function isUniqueConstraintError(error: unknown): boolean {
 }
 
 const EXPORTER_FIELDS = ["name", "email", "phone", "companyName", "address"];
-const LOGISTICS_FIELDS = ["name", "companyName", "email", "phone", "anclaNumber", "address", "location"];
+// The uploaded files aren't echoed back: a file input can't be refilled, so
+// after an error the two documents have to be chosen again.
+const LOGISTICS_FIELDS = ["name", "companyName", "email", "phone", "hasAncla", "anclaNumber", "idType", "address", "location"];
 
 export async function registerExporterAction(
   _prevState: RegisterState | undefined,
@@ -104,21 +107,50 @@ export async function registerLogisticsAction(
     phone: formData.get("phone"),
     password: formData.get("password"),
     companyName: formData.get("companyName"),
-    anclaNumber: formData.get("anclaNumber"),
+    hasAncla: formData.get("hasAncla"),
+    anclaNumber: formData.get("anclaNumber") ?? undefined,
+    idType: formData.get("idType"),
     address: formData.get("address"),
     location: formData.get("location"),
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Please check the form and try again.", values };
   }
-  const { name, email, phone, password, companyName, anclaNumber, address, location } = parsed.data;
+  const { name, email, phone, password, companyName, anclaNumber, idType, address, location } = parsed.data;
+
+  // Both documents are required whether or not the company has an ANCLA
+  // number: the ID checks the person registering, the CAC certificate the
+  // business. Checked before anything is created, so a bad file costs
+  // nothing but a resubmit.
+  const personalId = await checkDocument(formData.get("personalId"), "ID document");
+  if (typeof personalId === "string") return { error: personalId, values };
+  const cacCertificate = await checkDocument(formData.get("cacCertificate"), "CAC certificate");
+  if (typeof cacCertificate === "string") return { error: cacCertificate, values };
+
+  if (!isStorageConfigured()) {
+    console.error("Logistics registration refused: no private file store configured (BLOB_READ_WRITE_TOKEN).");
+    return { error: "Registration is temporarily unavailable. Please try again later.", values };
+  }
 
   if (await prisma.user.findUnique({ where: { email } })) {
     return { error: "An account with that email already exists.", values };
   }
-  if (await prisma.logisticsProfile.findUnique({ where: { anclaNumber } })) {
+  if (anclaNumber && (await prisma.logisticsProfile.findUnique({ where: { anclaNumber } }))) {
     return { error: "That ANCLA number is already registered.", values };
   }
+
+  // Files are stored first, under random keys, so the account and its
+  // document rows can then be written in one go. If that write fails, the
+  // files are removed again so no orphaned IDs are left in storage.
+  const storedKeys: string[] = [];
+  try {
+    storedKeys.push(await saveDocument(personalId), await saveDocument(cacCertificate));
+  } catch (error) {
+    console.error("Verification document upload failed:", error);
+    await deleteDocuments(storedKeys).catch(() => {});
+    return { error: "We couldn't upload your documents. Please try again.", values };
+  }
+  const [personalIdKey, cacKey] = storedKeys;
 
   const passwordHash = await bcrypt.hash(password, 10);
   try {
@@ -130,11 +162,37 @@ export async function registerLogisticsAction(
         passwordHash,
         role: "LOGISTICS",
         logisticsProfile: {
-          create: { companyName, anclaNumber, address, location, verificationStatus: "PENDING" },
+          create: {
+            companyName,
+            anclaNumber,
+            address,
+            location,
+            verificationStatus: "PENDING",
+            documents: {
+              create: [
+                {
+                  kind: "PERSONAL_ID",
+                  idType,
+                  storageKey: personalIdKey,
+                  contentType: personalId.contentType,
+                  sizeBytes: personalId.bytes.length,
+                  originalName: personalId.originalName,
+                },
+                {
+                  kind: "CAC_CERTIFICATE",
+                  storageKey: cacKey,
+                  contentType: cacCertificate.contentType,
+                  sizeBytes: cacCertificate.bytes.length,
+                  originalName: cacCertificate.originalName,
+                },
+              ],
+            },
+          },
         },
       },
     });
   } catch (error) {
+    await deleteDocuments(storedKeys).catch((e) => console.error("Cleanup of uploaded documents failed:", e));
     if (isUniqueConstraintError(error)) {
       return { error: "That email or ANCLA number is already registered.", values };
     }

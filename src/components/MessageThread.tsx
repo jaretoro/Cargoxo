@@ -39,6 +39,7 @@ export function MessageThread({
   backHref,
   olderCount = 0,
   error,
+  replyBlocked = null,
 }: {
   connectionId: string;
   currentUserId: string;
@@ -49,6 +50,7 @@ export function MessageThread({
   backHref: string;
   olderCount?: number;
   error?: string | null;
+  replyBlocked?: { message: string; href?: string; cta?: string } | null;
 }) {
   // Group consecutive messages by calendar day so a long thread gets date
   // separators instead of a full timestamp stamped under every bubble.
@@ -110,20 +112,37 @@ export function MessageThread({
         {messages.length === 0 && <p className="text-center text-sm text-muted">No messages yet.</p>}
       </div>
 
-      <form action={sendMessageAction} className="mt-4 flex gap-2">
-        <input type="hidden" name="connectionId" value={connectionId} />
-        <input
-          name="body"
-          required
-          maxLength={2000}
-          autoComplete="off"
-          placeholder="Type a message…"
-          className="flex-1 border border-rule px-3 py-2 text-sm outline-none focus:border-ink"
-        />
-        <SubmitButton pendingLabel="Sending…" className="bg-ink px-4 py-2 text-sm font-semibold text-paper hover:bg-ink-hover">
-          Send
-        </SubmitButton>
-      </form>
+      {/* When the server would refuse a reply, say why instead of showing a
+          box that only fails on submit. sendMessageAction enforces the same
+          rule, so this is the explanation, not the guard. */}
+      {replyBlocked ? (
+        <div className="mt-4 bg-paper-deep px-4 py-3 text-sm text-ink-soft">
+          {replyBlocked.message}
+          {replyBlocked.href && replyBlocked.cta && (
+            <>
+              {" "}
+              <Link href={replyBlocked.href} className="font-medium text-ochre hover:underline">
+                {replyBlocked.cta} →
+              </Link>
+            </>
+          )}
+        </div>
+      ) : (
+        <form action={sendMessageAction} className="mt-4 flex gap-2">
+          <input type="hidden" name="connectionId" value={connectionId} />
+          <input
+            name="body"
+            required
+            maxLength={2000}
+            autoComplete="off"
+            placeholder="Type a message…"
+            className="flex-1 border border-rule px-3 py-2 text-sm outline-none focus:border-ink"
+          />
+          <SubmitButton pendingLabel="Sending…" className="bg-ink px-4 py-2 text-sm font-semibold text-paper hover:bg-ink-hover">
+            Send
+          </SubmitButton>
+        </form>
+      )}
     </div>
   );
 }

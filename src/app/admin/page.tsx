@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/auth-guards";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { PLANS } from "@/lib/pricing";
@@ -28,6 +29,8 @@ function daysAgo(n: number): Date {
 }
 
 export default async function AdminOverview() {
+  await requireAdminPage();
+
   const sevenDaysAgo = daysAgo(7);
 
   const [

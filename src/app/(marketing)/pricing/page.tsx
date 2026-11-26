@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { PLANS, formatNaira, yearlySavingsPercent } from "@/lib/pricing";
@@ -51,6 +52,13 @@ export default async function PricingPage(props: PageProps<"/pricing">) {
     getSettings(),
   ]);
   const currentPlan = subscription?.status === "ACTIVE" ? subscription.plan : null;
+  // Anyone with a subscription still alive in Stripe (including one whose
+  // card is being retried) switches plans in the portal. Offering them a
+  // fresh checkout here would bill them for a second subscription.
+  const hasLiveSubscription =
+    Boolean(subscription?.stripeSubscriptionId) &&
+    (subscription?.status === "ACTIVE" || subscription?.status === "PAST_DUE");
+  const billingHref = session?.user.role === "EXPORTER" ? "/dashboard/exporter/billing" : "/dashboard/logistics";
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
@@ -102,6 +110,13 @@ export default async function PricingPage(props: PageProps<"/pricing">) {
                 <button type="button" disabled className="w-full bg-paper-deep px-4 py-2.5 font-semibold text-muted">
                   Current plan
                 </button>
+              ) : hasLiveSubscription ? (
+                <Link
+                  href={billingHref}
+                  className="block w-full border border-ink px-4 py-2.5 text-center font-semibold text-ink hover:bg-paper-deep"
+                >
+                  Switch in Manage billing
+                </Link>
               ) : (
                 <SubmitButton
                   pendingLabel="Opening checkout…"

@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { exporterReplyBlock } from "@/lib/messaging";
+
+// Matches maxLength on both message boxes. Enforced here as well because the
+// browser limit is advisory: a hand-made POST could otherwise store a
+// message of any size and dump it on the other side of the thread.
+const MAX_MESSAGE_LENGTH = 2000;
 
 // Toggles a logistics company in/out of the current exporter's saved list.
 // Saving doesn't require a subscription — it's just a bookmark, not a
@@ -57,7 +63,8 @@ export async function startConversationAction(formData: FormData) {
   // exporter to the browse page and lose whatever they'd written.
   const backToCompose = (message: string) => {
     const params = new URLSearchParams({ logistics: logisticsId ?? "", error: message });
-    if (body) params.set("draft", body);
+    // Capped so an oversized draft can't produce a URL too long to load.
+    if (body) params.set("draft", body.slice(0, MAX_MESSAGE_LENGTH));
     redirect(`/dashboard/exporter/messages/new?${params.toString()}`);
   };
 
@@ -68,19 +75,30 @@ export async function startConversationAction(formData: FormData) {
     backToCompose("An active subscription is required to message logistics companies.");
   }
   if (!body) backToCompose("A message is required.");
+  if (body.length > MAX_MESSAGE_LENGTH) backToCompose(`Messages can be up to ${MAX_MESSAGE_LENGTH} characters.`);
 
   const logistics = await prisma.logisticsProfile.findUnique({ where: { userId: logisticsId } });
   if (!logistics || logistics.verificationStatus !== "VERIFIED") {
     redirect("/dashboard/exporter?error=That+logistics+company+is+not+available.");
   }
 
-  const connection = await prisma.connection.upsert({
+  // One request per exporter–company pair. This used to upsert, which reset
+  // a DECLINED request back to PENDING, so a company that said no could be
+  // asked again and again. An existing thread is never reopened here; the
+  // exporter is sent to it, where the thread's own rules apply.
+  const existing = await prisma.connection.findUnique({
     where: { exporterId_logisticsId: { exporterId: session.user.id, logisticsId } },
-    update: { message: body, status: "PENDING" },
-    create: { exporterId: session.user.id, logisticsId, message: body, status: "PENDING" },
+    select: { id: true },
   });
+  if (existing) redirect(`/dashboard/exporter/messages/${existing.id}`);
 
-  await prisma.message.create({ data: { connectionId: connection.id, senderId: session.user.id, body } });
+  const connection = await prisma.$transaction(async (tx) => {
+    const created = await tx.connection.create({
+      data: { exporterId: session.user.id, logisticsId, message: body, status: "PENDING" },
+    });
+    await tx.message.create({ data: { connectionId: created.id, senderId: session.user.id, body } });
+    return created;
+  });
 
   revalidatePath("/dashboard/exporter/messages");
   revalidatePath("/dashboard/logistics");
@@ -90,6 +108,8 @@ export async function startConversationAction(formData: FormData) {
 // Posts a reply into an existing thread. Works for either side of the
 // Connection — checked by membership, not by role — since both the
 // exporter and the logistics company can reply once a thread exists.
+// Exporters additionally pass exporterReplyBlock; the logistics company
+// can always reply in its own threads.
 export async function sendMessageAction(formData: FormData) {
   const session = await auth();
   if (!session?.user) redirect("/login");
@@ -101,10 +121,18 @@ export async function sendMessageAction(formData: FormData) {
   if (!connectionId || !body) {
     redirect(`${base}/messages/${connectionId}?error=A+message+is+required.`);
   }
+  if (body.length > MAX_MESSAGE_LENGTH) {
+    redirect(`${base}/messages/${connectionId}?error=${encodeURIComponent(`Messages can be up to ${MAX_MESSAGE_LENGTH} characters.`)}`);
+  }
 
   const connection = await prisma.connection.findUnique({ where: { id: connectionId } });
   if (!connection || (connection.exporterId !== session.user.id && connection.logisticsId !== session.user.id)) {
     redirect(base);
+  }
+
+  if (connection.exporterId === session.user.id) {
+    const blocked = await exporterReplyBlock(session.user.id, connection.status);
+    if (blocked) redirect(`${base}/messages/${connectionId}?error=${encodeURIComponent(blocked)}`);
   }
 
   await prisma.message.create({ data: { connectionId, senderId: session.user.id, body } });

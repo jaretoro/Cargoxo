@@ -55,10 +55,16 @@ export async function POST(request: Request) {
 }
 
 async function upsertSubscription(userId: string, sub: Stripe.Subscription, plan: PlanId | undefined) {
+  // Events can still arrive for a user who has since been deleted (the
+  // cancellation that deleting them triggers is one). Writing a row for them
+  // would fail on the foreign key, answer Stripe with a 500 and make it
+  // retry the event for days, so skip it.
+  if (!(await prisma.user.findUnique({ where: { id: userId }, select: { id: true } }))) return;
+
   const status =
     sub.status === "active" || sub.status === "trialing"
       ? "ACTIVE"
-      : sub.status === "canceled" || sub.status === "unpaid"
+      : sub.status === "canceled" || sub.status === "unpaid" || sub.status === "incomplete_expired"
         ? "CANCELED"
         : "PAST_DUE";
 

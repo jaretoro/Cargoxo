@@ -4,6 +4,9 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { AgentCard, type AgentCardData } from "@/components/AgentCard";
+import { SubmitButton } from "@/components/SubmitButton";
+import { createPortalSessionAction } from "@/app/actions/billing";
+import { PLANS } from "@/lib/pricing";
 
 function StatCard({ value, label, href, tone = "neutral" }: { value: number | string; label: string; href?: string; tone?: "neutral" | "amber" | "blue" }) {
   const valueTone = { neutral: "text-ink", amber: "text-wait", blue: "text-ochre" }[tone];
@@ -41,6 +44,10 @@ export default async function LogisticsOverview(props: PageProps<"/dashboard/log
     getSettings(),
   ]);
 
+  const hasMembership =
+    Boolean(subscription?.stripeCustomerId) &&
+    (subscription?.status === "ACTIVE" || subscription?.status === "PAST_DUE");
+
   // The exact card an exporter sees in search — the most direct way to show
   // what filling in the profile actually buys.
   const listingPreview: AgentCardData = {
@@ -67,7 +74,7 @@ export default async function LogisticsOverview(props: PageProps<"/dashboard/log
   const todos = [
     profile.verificationStatus === "PENDING" && {
       key: "verification",
-      text: "Your ANCLA number is awaiting admin review. You'll show as verified once it passes.",
+      text: "Your documents are awaiting admin review. You'll show as verified once they pass.",
       tone: "amber" as const,
     },
     profile.verificationStatus === "REJECTED" && {
@@ -113,7 +120,7 @@ export default async function LogisticsOverview(props: PageProps<"/dashboard/log
 
       <h1 className="text-2xl font-bold text-ink">{profile.companyName}</h1>
       <p className="mt-1 text-sm text-muted">
-        {profile.location} · ANCLA {profile.anclaNumber}
+        {profile.location} · {profile.anclaNumber ? `ANCLA ${profile.anclaNumber}` : "Non-ANCLA"}
       </p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -150,6 +157,44 @@ export default async function LogisticsOverview(props: PageProps<"/dashboard/log
           </ul>
         </div>
       )}
+
+      {/* Membership. Paying companies need somewhere to change their card or
+          cancel; before this panel the billing portal was only reachable from
+          the exporter dashboard, so a logistics member had no way out. */}
+      <div className="mt-6 border border-rule bg-surface p-5">
+        <h2 className="text-sm font-semibold text-ink">Membership</h2>
+        {hasMembership && subscription ? (
+          <>
+            <p className="mt-2 text-sm text-ink-soft">
+              {subscription.plan ? `${PLANS[subscription.plan].label} member` : "Member"}
+              {subscription.status === "ACTIVE" && subscription.currentPeriodEnd
+                ? ` · renews ${subscription.currentPeriodEnd.toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}`
+                : ""}
+            </p>
+            {subscription.status === "PAST_DUE" && (
+              <p className="mt-2 text-sm text-bad">
+                Your last payment failed. Update your card from Manage billing to keep your member badge.
+              </p>
+            )}
+            <form action={createPortalSessionAction} className="mt-4">
+              <SubmitButton
+                pendingLabel="Opening Stripe…"
+                className="bg-ink px-4 py-2 text-sm font-semibold text-paper hover:bg-ink-hover"
+              >
+                Manage billing
+              </SubmitButton>
+              <p className="mt-2 text-xs text-muted">Change plan, update your card or cancel — handled securely by Stripe.</p>
+            </form>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-ink-soft">
+            Listing and verification are free. A paid membership adds a member badge to your listing.{" "}
+            <Link href="/pricing" className="font-medium text-ochre hover:underline">
+              See plans →
+            </Link>
+          </p>
+        )}
+      </div>
 
       <div className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">

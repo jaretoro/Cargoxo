@@ -1,8 +1,11 @@
+import { requireAdminPage } from "@/lib/auth-guards";
 import { prisma } from "@/lib/prisma";
 import { getPageInfo, parsePage } from "@/lib/pagination";
 import { Pagination } from "@/components/Pagination";
 
 export default async function AdminSubscriptions(props: PageProps<"/admin/subscriptions">) {
+  await requireAdminPage();
+
   const sp = await props.searchParams;
   const where = { status: { not: "NONE" as const } };
 

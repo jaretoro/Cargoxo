@@ -15,13 +15,13 @@ const STEPS = [
     num: "01",
     title: "Register",
     exporter: "Sign up free and browse every listed agent.",
-    logistics: "List your company with your ANCLA number and business details.",
+    logistics: "List your company with your business details, your ID and your CAC certificate.",
   },
   {
     num: "02",
     title: "Get verified",
     exporter: "Filter to agents an admin has already checked.",
-    logistics: "We review your ANCLA number before you appear as verified.",
+    logistics: "We check your documents (and ANCLA number, if you have one) before you appear as verified.",
   },
   {
     num: "03",
@@ -34,7 +34,9 @@ const STEPS = [
 // What an admin actually checks before a company is marked verified — the
 // specific list matters more than a paragraph saying "we verify".
 const VERIFICATION_CHECKS = [
-  "ANCLA registration number",
+  "Government ID of the person registering",
+  "CAC certificate for the company",
+  "ANCLA registration number, for ANCLA members",
   "Registered business address",
   "Operating state and contact details",
   "Company name against the submitted registration",

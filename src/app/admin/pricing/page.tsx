@@ -1,6 +1,9 @@
+import { requireAdminPage } from "@/lib/auth-guards";
 import { PLANS } from "@/lib/pricing";
 
-export default function AdminPricing() {
+export default async function AdminPricing() {
+  await requireAdminPage();
+
   return (
     <div>
       <h1 className="text-xl font-bold text-ink">Pricing Page</h1>

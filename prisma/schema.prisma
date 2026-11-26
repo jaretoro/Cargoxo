@@ -104,7 +104,10 @@ model LogisticsProfile {
   userId             String             @unique
   user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   companyName        String
-  anclaNumber        String             @unique
+  // Null for companies that aren't ANCLA members. Postgres lets a unique
+  // column hold any number of NULLs, so uniqueness still applies to the
+  // companies that do have one.
+  anclaNumber        String?            @unique
   address            String
   location           String // Nigerian state/city, used for search & filtering
   verificationStatus VerificationStatus @default(PENDING)
@@ -119,6 +122,39 @@ model LogisticsProfile {
   cargoTypes  CargoType[]
   tradeRoutes TradeRoute[]
   reviews     Review[]
+  documents   VerificationDocument[]
+}
+
+enum DocumentKind {
+  PERSONAL_ID // the registrant's government ID
+  CAC_CERTIFICATE // the company's Corporate Affairs Commission certificate
+}
+
+enum PersonalIdType {
+  NIN
+  PASSPORT
+  DRIVERS_LICENCE
+  VOTERS_CARD
+}
+
+// Identity documents uploaded at registration, for the admin to check
+// before verifying. The file itself lives in private storage
+// (src/lib/storage.ts) under storageKey; only admins can open it, through
+// /api/admin/documents/[id]. These are sensitive personal data under the
+// NDPA, so they never reach exporters or any public page.
+model VerificationDocument {
+  id                 String           @id @default(cuid())
+  logisticsProfileId String
+  logisticsProfile   LogisticsProfile @relation(fields: [logisticsProfileId], references: [id], onDelete: Cascade)
+  kind               DocumentKind
+  idType             PersonalIdType? // set when kind is PERSONAL_ID
+  storageKey         String           @unique
+  contentType        String
+  sizeBytes          Int
+  originalName       String
+  createdAt          DateTime         @default(now())
+
+  @@index([logisticsProfileId])
 }
 
 // Platform settings an admin can change without a redeploy, stored as
@@ -192,30 +228,30 @@ model SavedAgent {
 // One subscription record per user — exporters and logistics companies both
 // subscribe now (logistics membership tiers reuse this same model).
 model Subscription {
-  id                   String              @id @default(cuid())
-  userId               String              @unique
-  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                   String             @id @default(cuid())
+  userId               String             @unique
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan                 SubscriptionPlan?
-  status               SubscriptionStatus  @default(NONE)
+  status               SubscriptionStatus @default(NONE)
   stripeCustomerId     String?
-  stripeSubscriptionId String?             @unique
+  stripeSubscriptionId String?            @unique
   currentPeriodEnd     DateTime?
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
 }
 
 // An exporter reaching out to a verified logistics company. Also doubles as
 // the message thread between the two once the conversation moves past the
 // initial outreach.
 model Connection {
-  id         String           @id @default(cuid())
-  exporterId String
-  exporter   User             @relation("ExporterConnections", fields: [exporterId], references: [id], onDelete: Cascade)
+  id          String           @id @default(cuid())
+  exporterId  String
+  exporter    User             @relation("ExporterConnections", fields: [exporterId], references: [id], onDelete: Cascade)
   logisticsId String
-  logistics  User             @relation("LogisticsConnections", fields: [logisticsId], references: [id], onDelete: Cascade)
-  message    String
-  status     ConnectionStatus @default(PENDING)
-  createdAt  DateTime         @default(now())
+  logistics   User             @relation("LogisticsConnections", fields: [logisticsId], references: [id], onDelete: Cascade)
+  message     String
+  status      ConnectionStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
 
   messages Message[]
 

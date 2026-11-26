@@ -1,12 +1,11 @@
-// Cargoxo has no email provider wired up yet (see the Known gaps section of
-// the README — nobody is notified of anything). Password reset is the first
-// flow that genuinely cannot work without delivery, so this is the seam a
-// real provider slots into.
+// Outgoing mail. With EMAIL_FROM and SMTP_URL set it goes out over SMTP;
+// password reset is the only flow that sends anything so far.
 //
-// Until one is configured, mail is written to the server log. That keeps the
-// flow testable locally without ever putting a reset link somewhere a
-// visitor could read it — showing the link in the browser would let anyone
-// reset anyone's password.
+// Without them, development writes the whole message to the server log so
+// the reset flow can be clicked through locally. Production logs only that
+// a message was dropped: the body holds a live reset link, and hosted logs
+// are readable by everyone on the hosting team, so logging it there would
+// hand them a way into any account.
 
 import nodemailer, { type Transporter } from "nodemailer";
 
@@ -22,6 +21,12 @@ export function isMailConfigured(): boolean {
 
 export async function sendMail(mail: Mail): Promise<void> {
   if (!isMailConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      console.error(
+        `Email not sent: EMAIL_FROM / SMTP_URL aren't configured. Dropped "${mail.subject}" to ${mail.to}.`,
+      );
+      return;
+    }
     console.log(
       [
         "",

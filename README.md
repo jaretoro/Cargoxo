@@ -145,6 +145,14 @@ A logistics company's `LogisticsProfile.verificationStatus` starts as
 from `/admin/logistics` (`verifyLogisticsAction` in
 `src/app/actions/admin.ts`).
 
+Registration asks whether the company is an ANCLA member. Members give
+their ANCLA number; non-members don't, and are labelled "Non-ANCLA" on
+their listing. Everyone uploads a government ID (NIN, passport, driver's
+licence or voter's card) and the company's CAC certificate, which the admin
+opens from the queue. Files are checked by content (PDF, JPG or PNG, 1.8MB
+each; large phone photos are shrunk in the browser first), stored privately
+(`src/lib/storage.ts`), and deleted from storage when the account is.
+
 Search shows both `VERIFIED` and `PENDING` companies, with a badge marking
 which is which, and a "Verified Only" toggle to hide the pending ones.
 `REJECTED` companies never appear. Being verified is what unlocks
@@ -262,6 +270,11 @@ Worth knowing before you rely on any of it:
   project. That sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED`
   (direct). Create the database in AWS London (`eu-west-2`) to sit next to
   the app's functions, which `vercel.json` pins to London (`lhr1`).
+- Add a **private** Blob store (Storage tab → Blob, access: Private) and
+  connect it to the project. That sets `BLOB_READ_WRITE_TOKEN`, where
+  logistics companies' ID and CAC certificate uploads are kept. Without it,
+  logistics registration is refused in production. Only admins can open the
+  files, through `/api/admin/documents/[id]`.
 - Each deploy runs `vercel-build`, which applies pending migrations
   (`prisma migrate deploy`) before building. The seed never runs there.
   Previews migrate whatever database they're connected to, so enable Neon's

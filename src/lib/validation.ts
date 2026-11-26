@@ -34,16 +34,37 @@ export const exporterRegisterSchema = z.object({
   address: z.string().trim().optional(),
 });
 
-export const logisticsRegisterSchema = z.object({
-  name,
-  email,
-  phone,
-  password,
-  companyName: z.string().trim().min(2, "Enter your company name."),
-  anclaNumber: z.string().trim().min(4, "Enter a valid ANCLA number."),
-  address: z.string().trim().min(4, "Enter your business address."),
-  location: z.string().trim().min(2, "Enter your state/city."),
-});
+export const PERSONAL_ID_TYPES = {
+  NIN: "NIN slip or card",
+  PASSPORT: "International passport",
+  DRIVERS_LICENCE: "Driver's licence",
+  VOTERS_CARD: "Voter's card",
+} as const;
+
+// Companies are either ANCLA members, who give their number, or not, in
+// which case the ID and CAC certificate uploads (checked in the action) are
+// what the admin verifies against. The number is dropped entirely for
+// non-members so a stray value in the hidden field can't be stored.
+export const logisticsRegisterSchema = z
+  .object({
+    name,
+    email,
+    phone,
+    password,
+    companyName: z.string().trim().min(2, "Enter your company name."),
+    hasAncla: z.enum(["yes", "no"], { error: "Say whether your company has an ANCLA number." }),
+    anclaNumber: z.string().trim().optional(),
+    idType: z.enum(Object.keys(PERSONAL_ID_TYPES) as [keyof typeof PERSONAL_ID_TYPES], {
+      error: "Choose the type of ID you're uploading.",
+    }),
+    address: z.string().trim().min(4, "Enter your business address."),
+    location: z.string().trim().min(2, "Enter your state/city."),
+  })
+  .refine((d) => d.hasAncla === "no" || (d.anclaNumber?.length ?? 0) >= 4, {
+    message: "Enter a valid ANCLA number.",
+    path: ["anclaNumber"],
+  })
+  .transform((d) => ({ ...d, anclaNumber: d.hasAncla === "yes" ? d.anclaNumber! : null }));
 
 // What a logistics company may change about itself after signing up.
 // Deliberately excludes anclaNumber (it's what verification was granted

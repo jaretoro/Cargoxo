@@ -6,8 +6,8 @@ export default function RegisterLogisticsPage() {
     <div className="mx-auto max-w-md px-4 py-16 sm:px-6">
       <h1 className="text-2xl font-bold text-ink">Register your logistics company</h1>
       <p className="mt-1 text-sm text-muted">
-        Free to list. An admin reviews your ANCLA number and details before your profile goes
-        live to exporters.
+        Free to list, whether or not you&apos;re an ANCLA member. An admin reviews your ID, CAC
+        certificate and details before your profile goes live to exporters.
       </p>
       <div className="mt-6 border border-rule bg-surface p-6">
         <RegisterLogisticsForm />
